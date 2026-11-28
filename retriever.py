@@ -11,7 +11,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-DOCS_DIR = Path(__file__).parent / "data" / "docs"
+DOCS_DIR = Path(__file__).parent / "data"   # data/ 와 data/docs/ 어디에 있어도 읽는다
 
 
 @dataclass
@@ -89,7 +89,7 @@ def expand(query: str) -> str:
 class Retriever:
     def __init__(self, docs_dir: Path = DOCS_DIR, k1: float = 1.4, b: float = 0.75):
         self.chunks: list[Chunk] = []
-        for p in sorted(docs_dir.glob("*.md")):
+        for p in sorted(docs_dir.rglob("*.md")):
             self.chunks += _parse(p)
         self.k1, self.b = k1, b
         self.tfs = [Counter(tokenize(c.doc_title + " " + c.section + " " + c.text)) for c in self.chunks]

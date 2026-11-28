@@ -63,9 +63,36 @@ def preview_answer(hits: list[tuple[Chunk, float]]) -> str:
     return "(AI 연결 전 미리보기: 질문과 가장 관련된 공공기관 원문을 보여 드려요.)\n\n" + "\n\n".join(parts) + f"\n\n{CLOSING}"
 
 
+# 이 앱이 다루지 않는 질문: 검색하지 않고 맞는 곳을 안내한다
+OUT_OF_SCOPE = [
+    (("요양원", "요양병원", "장기요양", "요양등급", "등급", "간병", "돌봄", "주간보호", "방문요양"),
+     "이 앱은 지금 **치매 치료비(진료비·약값) 지원**만 다뤄요. 장기요양·요양원·간병 같은 돌봄 비용은 아직 자료에 없어요. "
+     "장기요양 등급과 비용은 국민건강보험공단(1577-1000)에 문의해 주세요. (돌봄 비용은 다음 단계에서 추가할 계획이에요.)"),
+    (("보험금", "실비", "실손", "민간보험", "보험 청구", "보험사", "암보험", "치매보험"),
+     "이 앱은 **공공 지원 제도**만 안내하고, 민간보험(실손·치매보험 등)은 다루지 않아요. 가입한 보험사에 문의해 주세요."),
+    (("부작용", "복용법", "먹어야", "증상", "예방", "진단해", "약 먹", "용량", "처방해"),
+     "이 앱은 의학적 판단(진단·처방·복약·증상)은 하지 않아요. 진료받는 의사나 약사와 상담해 주세요."),
+    (("검사비", "검진", "검사 무료", "선별검사", "진단검사"),
+     "치매 검사비 지원은 아직 이 앱 자료에 없어요. 주소지 치매안심센터나 치매상담콜센터(1899-9988)에 문의해 주세요."),
+]
+MIN_SCORE = 3.0   # 이보다 관련성이 낮으면 억지로 답하지 않는다
+
+
+def out_of_scope(question: str) -> str | None:
+    for words, msg in OUT_OF_SCOPE:
+        if any(w in question for w in words):
+            return msg + f"\n\n{CLOSING}"
+    return None
+
+
 def answer(history: list[dict], question: str, calc_text: str, secrets: dict, gu: str | None = None) -> tuple[str, list[dict]]:
+    oos = out_of_scope(question)
+    if oos:
+        return oos, []
     hits = get_retriever().search(question, gu=gu, k=4)
-    hits = [h for h in hits if h[1] >= 1.0] or hits[:1]  # 관련성이 너무 낮은 조각은 뺀다
+    if not hits or hits[0][1] < MIN_SCORE:
+        return preview_answer([]), []
+    hits = [h for h in hits if h[1] >= MIN_SCORE * 0.5]
     sources = sources_of(hits)
     key, base, model = secrets.get("BAZE_API_KEY"), secrets.get("BAZE_BASE_URL"), secrets.get("BAZE_MODEL")
     if not (key and base and model):

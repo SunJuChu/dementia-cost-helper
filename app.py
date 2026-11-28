@@ -120,7 +120,15 @@ if patient:
             st.markdown(msg["content"])
             show_sources(msg.get("sources"))
 
-    q = st.chat_input("예: 치매치료관리비는 어디서 신청해요?")
+    st.caption("치매 치료비 지원(중증치매 산정특례 · 치매치료관리비)에 대해 답해요. 아래 질문을 눌러 보세요.")
+    SUGGEST = ["치매치료관리비는 어디서 신청해요?", "산정특례는 언제 신청해야 해요?",
+               "필요한 서류가 뭐예요?", "레켐비도 지원돼요?"]
+    cols = st.columns(2)
+    for i, sq in enumerate(SUGGEST):
+        if cols[i % 2].button(sq, key=f"suggest-{i}", use_container_width=True):
+            st.session_state.pending_q = sq
+
+    q = st.chat_input("예: 치매치료관리비는 어디서 신청해요?") or st.session_state.pop("pending_q", None)
     if q:
         st.session_state.chat.append({"role": "user", "content": q})
         with st.chat_message("user"):
